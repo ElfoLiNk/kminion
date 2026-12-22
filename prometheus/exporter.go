@@ -53,6 +53,14 @@ type Exporter struct {
 	consumerGroupTopicPartitionLag       *prometheus.Desc
 	consumerGroupTopicLag                *prometheus.Desc
 	offsetCommits                        *prometheus.Desc
+
+	// Share Groups
+	shareGroupInfo                      *prometheus.Desc
+	shareGroupMembers                   *prometheus.Desc
+	shareGroupEpoch                     *prometheus.Desc
+	shareGroupTopicPartitionStartOffset *prometheus.Desc
+	shareGroupTopicPartitionLag         *prometheus.Desc
+	shareGroupTopicLag                  *prometheus.Desc
 }
 
 func NewExporter(cfg Config, logger *zap.Logger, minionSvc *minion.Service) (*Exporter, error) {
@@ -227,6 +235,49 @@ func (e *Exporter) InitializeMetrics() {
 		nil,
 	)
 
+	// Share Group Metrics
+	// Group Info
+	e.shareGroupInfo = prometheus.NewDesc(
+		prometheus.BuildFQName(e.cfg.Namespace, "kafka", "share_group_info"),
+		"Share Group info metrics. It will report 1 if the group is in the stable state, otherwise 0.",
+		[]string{"group_id", "assignor", "state", "coordinator_id"},
+		nil,
+	)
+	// Group Members
+	e.shareGroupMembers = prometheus.NewDesc(
+		prometheus.BuildFQName(e.cfg.Namespace, "kafka", "share_group_members"),
+		"The number of members in the share group",
+		[]string{"group_id"},
+		nil,
+	)
+	// Group Epoch
+	e.shareGroupEpoch = prometheus.NewDesc(
+		prometheus.BuildFQName(e.cfg.Namespace, "kafka", "share_group_epoch"),
+		"The epoch of the share group. It increases when the members, their subscriptions or the subscribed topics change.",
+		[]string{"group_id"},
+		nil,
+	)
+	// Partition Start Offset
+	e.shareGroupTopicPartitionStartOffset = prometheus.NewDesc(
+		prometheus.BuildFQName(e.cfg.Namespace, "kafka", "share_group_topic_partition_start_offset"),
+		"The share-partition start offset (SPSO), which is the first offset of a partition that is still available to the share group",
+		[]string{"group_id", "topic_name", "partition_id"},
+		nil,
+	)
+	// Partition Lag
+	e.shareGroupTopicPartitionLag = prometheus.NewDesc(
+		prometheus.BuildFQName(e.cfg.Namespace, "kafka", "share_group_topic_partition_lag"),
+		"The number of messages in a partition that the share group has not finished yet, including messages that are in flight at a member",
+		[]string{"group_id", "topic_name", "partition_id"},
+		nil,
+	)
+	// Topic Lag (sum of all partition lags)
+	e.shareGroupTopicLag = prometheus.NewDesc(
+		prometheus.BuildFQName(e.cfg.Namespace, "kafka", "share_group_topic_lag"),
+		"The number of messages across all partitions in a topic that the share group has not finished yet, including messages that are in flight at a member",
+		[]string{"group_id", "topic_name"},
+		nil,
+	)
 }
 
 // Describe implements the prometheus.Collector interface. It sends the
@@ -262,6 +313,7 @@ func (e *Exporter) Collect(ch chan<- prometheus.Metric) {
 	ok = e.collectConsumerGroups(ctx, ch) && ok
 	ok = e.collectTopicPartitionOffsets(ctx, ch) && ok
 	ok = e.collectConsumerGroupLags(ctx, ch) && ok
+	ok = e.collectShareGroups(ctx, ch) && ok
 	ok = e.collectTopicInfo(ctx, ch) && ok
 
 	if ok {

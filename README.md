@@ -14,6 +14,8 @@ KMinion.
   read either via the Admin API (default) or by consuming the `__consumer_offsets` topic, which additionally exports
   the number of offset commits per group. To find the partition whose lag grows, see
   [/docs/consumer-lag-growth.md](/docs/consumer-lag-growth.md)
+- **Share groups:** Optionally exports the state, members, start offsets and lag of share groups (KIP-932, "Queues for
+  Kafka"). The lag requires Kafka 4.2 or newer
 - **Log dir sizes:** Metric for log dir sizes either grouped by broker or by topic
 - **Broker info:** Metric for each broker with its address, broker id, controller and rack id
 - **Configurable granularity:** Export metrics (e.g. consumer group lags) either per partition or per topic. Helps to reduce the number of exported metric series.

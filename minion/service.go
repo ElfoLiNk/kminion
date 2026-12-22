@@ -29,10 +29,12 @@ type Service struct {
 	cache        map[string]interface{}
 	cacheLock    sync.RWMutex
 
-	AllowedGroupIDsExpr []*regexp.Regexp
-	IgnoredGroupIDsExpr []*regexp.Regexp
-	AllowedTopicsExpr   []*regexp.Regexp
-	IgnoredTopicsExpr   []*regexp.Regexp
+	AllowedGroupIDsExpr      []*regexp.Regexp
+	IgnoredGroupIDsExpr      []*regexp.Regexp
+	allowedShareGroupIDsExpr []*regexp.Regexp
+	ignoredShareGroupIDsExpr []*regexp.Regexp
+	AllowedTopicsExpr        []*regexp.Regexp
+	IgnoredTopicsExpr        []*regexp.Regexp
 
 	client    *kgo.Client
 	admClient *kadm.Client
@@ -68,6 +70,8 @@ func NewService(cfg Config, logger *zap.Logger, kafkaSvc *kafka.Service, metrics
 	// Compile regexes. We can ignore the errors because valid compilation has been validated already
 	allowedGroupIDsExpr, _ := compileRegexes(cfg.ConsumerGroups.AllowedGroupIDs)
 	ignoredGroupIDsExpr, _ := compileRegexes(cfg.ConsumerGroups.IgnoredGroupIDs)
+	allowedShareGroupIDsExpr, _ := compileRegexes(cfg.ShareGroups.AllowedGroupIDs)
+	ignoredShareGroupIDsExpr, _ := compileRegexes(cfg.ShareGroups.IgnoredGroupIDs)
 	allowedTopicsExpr, _ := compileRegexes(cfg.Topics.AllowedTopics)
 	ignoredTopicsExpr, _ := compileRegexes(cfg.Topics.IgnoredTopics)
 
@@ -79,10 +83,12 @@ func NewService(cfg Config, logger *zap.Logger, kafkaSvc *kafka.Service, metrics
 		cache:        make(map[string]interface{}),
 		cacheLock:    sync.RWMutex{},
 
-		AllowedGroupIDsExpr: allowedGroupIDsExpr,
-		IgnoredGroupIDsExpr: ignoredGroupIDsExpr,
-		AllowedTopicsExpr:   allowedTopicsExpr,
-		IgnoredTopicsExpr:   ignoredTopicsExpr,
+		AllowedGroupIDsExpr:      allowedGroupIDsExpr,
+		IgnoredGroupIDsExpr:      ignoredGroupIDsExpr,
+		allowedShareGroupIDsExpr: allowedShareGroupIDsExpr,
+		ignoredShareGroupIDsExpr: ignoredShareGroupIDsExpr,
+		AllowedTopicsExpr:        allowedTopicsExpr,
+		IgnoredTopicsExpr:        ignoredTopicsExpr,
 
 		client:    client,
 		admClient: kadm.NewClient(client),
@@ -150,6 +156,17 @@ func (s *Service) ensureCompatibility(ctx context.Context) error {
 			s.logger.Warn("describing log dirs is enabled, but it is not supported because your Kafka cluster " +
 				"version is too old. feature will be disabled")
 			s.Cfg.LogDirs.Enabled = false
+		}
+	}
+
+	// Check share groups
+	if s.Cfg.ShareGroups.Enabled {
+		isSupported := versions.HasKey(kmsg.ShareGroupDescribe.Int16()) &&
+			versions.HasKey(kmsg.DescribeShareGroupOffsets.Int16())
+		if !isSupported {
+			s.logger.Warn("collecting share groups is enabled, but it is not supported because your Kafka cluster " +
+				"version is too old or has share groups disabled. feature will be disabled")
+			s.Cfg.ShareGroups.Enabled = false
 		}
 	}
 

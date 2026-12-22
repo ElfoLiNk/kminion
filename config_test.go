@@ -177,3 +177,27 @@ minion:
 	require.Equal(t, []string{"audit"}, cfg.Minion.Topics.IgnoredTopics)
 	require.Equal(t, []string{"a:9092"}, cfg.Kafka.Brokers)
 }
+
+func TestNewConfig_ShareGroupsEnvVars(t *testing.T) {
+	t.Setenv("CONFIG_FILEPATH", "")
+	t.Setenv("KAFKA_BROKERS", "a:9092")
+	t.Setenv("MINION_SHAREGROUPS_ENABLED", "true")
+	t.Setenv("MINION_SHAREGROUPS_IGNOREDGROUPS", "a,b")
+
+	cfg, err := newConfig(zap.NewNop())
+	require.NoError(t, err)
+	require.True(t, cfg.Minion.ShareGroups.Enabled)
+	require.Equal(t, []string{"a", "b"}, cfg.Minion.ShareGroups.IgnoredGroupIDs)
+}
+
+// The YAML decoder rejects unknown keys, so this fails if the reference config has a key that does not exist.
+func TestNewConfig_ReferenceConfig(t *testing.T) {
+	t.Setenv("CONFIG_FILEPATH", filepath.Join("docs", "reference-config.yaml"))
+	t.Setenv("KAFKA_BROKERS", "a:9092")
+
+	cfg, err := newConfig(zap.NewNop())
+	require.NoError(t, err)
+	require.False(t, cfg.Minion.ShareGroups.Enabled)
+	// The default is "/.*/", so this shows that the value comes from the file.
+	require.Equal(t, []string{".*"}, cfg.Minion.ShareGroups.AllowedGroupIDs)
+}

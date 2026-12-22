@@ -135,6 +135,21 @@ minion:
     # IgnoredGroups are regex strings of group ids that shall be ignored/skipped when exporting metrics. Ignored groups
     # take precedence over allowed groups.
     ignoredGroups: [ ]
+  shareGroups:
+    # Enabled specifies whether share groups (KIP-932, "Queues for Kafka") shall be scraped and exported or not. This
+    # requires Kafka 4.1 or newer with share groups enabled, otherwise KMinion logs a warning and disables the feature.
+    # The lag is exported only for Kafka 4.2 or newer, because older brokers do not report it.
+    enabled: false
+    # Granularity can be per topic or per partition. If you want to reduce the number of exported metric series you could
+    # choose "topic", where all partition lags will be summed and only topic lags will be exported.
+    granularity: partition
+    # AllowedGroups are regex strings of share group ids that shall be exported
+    # You can specify allowed groups by providing literals like "my-sharegroup-name" or by providing regex expressions
+    # like "/internal-.*/". The allowed and ignored groups of the consumerGroups section do not apply to share groups.
+    allowedGroups: [ ".*" ]
+    # IgnoredGroups are regex strings of share group ids that shall be ignored/skipped when exporting metrics. Ignored
+    # groups take precedence over allowed groups.
+    ignoredGroups: [ ]
   topics:
     # Enabled can be set to false in order to disable collecting any topic metrics.
     enabled: true

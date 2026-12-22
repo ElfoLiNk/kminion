@@ -8,6 +8,7 @@ import (
 
 type Config struct {
 	ConsumerGroups        ConsumerGroupConfig         `koanf:"consumerGroups"`
+	ShareGroups           ShareGroupConfig            `koanf:"shareGroups"`
 	Topics                TopicConfig                 `koanf:"topics"`
 	LogDirs               LogDirsConfig               `koanf:"logDirs"`
 	ConnectionHealthCheck ConnectionHealthCheckConfig `koanf:"connectionHealthCheck"`
@@ -16,6 +17,7 @@ type Config struct {
 
 func (c *Config) SetDefaults() {
 	c.ConsumerGroups.SetDefaults()
+	c.ShareGroups.SetDefaults()
 	c.Topics.SetDefaults()
 	c.LogDirs.SetDefaults()
 	c.ConnectionHealthCheck.SetDefaults()
@@ -26,6 +28,11 @@ func (c *Config) Validate() error {
 	err := c.ConsumerGroups.Validate()
 	if err != nil {
 		return fmt.Errorf("failed to consumer group config: %w", err)
+	}
+
+	err = c.ShareGroups.Validate()
+	if err != nil {
+		return fmt.Errorf("failed to validate share group config: %w", err)
 	}
 
 	err = c.Topics.Validate()

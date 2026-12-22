@@ -149,6 +149,44 @@ kminion_kafka_consumer_group_topic_partition_assignment_info
 `kminion_kafka_consumer_group_topic_partition_offset` is exported only if you set
 `minion.consumerGroups.exportPartitionOffsets` to `true`. It requires the consumer group granularity `partition`.
 
+### Share Group Metrics
+
+```
+# HELP kminion_kafka_share_group_info Share Group info metrics. It will report 1 if the group is in the stable state, otherwise 0.
+# TYPE kminion_kafka_share_group_info gauge
+kminion_kafka_share_group_info{assignor="simple",coordinator_id="0",group_id="email-workers",state="Stable"} 1
+
+# HELP kminion_kafka_share_group_members The number of members in the share group
+# TYPE kminion_kafka_share_group_members gauge
+kminion_kafka_share_group_members{group_id="email-workers"} 3
+
+# HELP kminion_kafka_share_group_epoch The epoch of the share group. It increases when the members, their subscriptions or the subscribed topics change.
+# TYPE kminion_kafka_share_group_epoch gauge
+kminion_kafka_share_group_epoch{group_id="email-workers"} 7
+
+# HELP kminion_kafka_share_group_topic_partition_start_offset The share-partition start offset (SPSO), which is the first offset of a partition that is still available to the share group
+# TYPE kminion_kafka_share_group_topic_partition_start_offset gauge
+kminion_kafka_share_group_topic_partition_start_offset{group_id="email-workers",partition_id="10",topic_name="emails"} 132918
+
+# HELP kminion_kafka_share_group_topic_partition_lag The number of messages in a partition that the share group has not finished yet, including messages that are in flight at a member
+# TYPE kminion_kafka_share_group_topic_partition_lag gauge
+kminion_kafka_share_group_topic_partition_lag{group_id="email-workers",partition_id="10",topic_name="emails"} 481
+
+# HELP kminion_kafka_share_group_topic_lag The number of messages across all partitions in a topic that the share group has not finished yet, including messages that are in flight at a member
+# TYPE kminion_kafka_share_group_topic_lag gauge
+kminion_kafka_share_group_topic_lag{group_id="email-workers",topic_name="emails"} 1893
+```
+
+Share group metrics are exported only if you set `minion.shareGroups.enabled` to `true` and the cluster runs Kafka 4.1
+or newer with share groups (KIP-932) enabled. With the share group granularity `topic`, the two `topic_partition` metrics are not exported.
+
+The broker calculates the share group lag, and it is not equivalent to the consumer group lag. It includes messages that
+a member has received but not acknowledged yet. It does not include messages that are acknowledged or archived. Thus the
+lag cannot show whether a message was never delivered or is in flight.
+
+Brokers before Kafka 4.2 do not report the lag, so both lag metrics are absent for them. The start offset and the lag of
+a partition are also absent as long as the share group has not initialized the partition.
+
 ### End-to-End Metrics
 
 ```

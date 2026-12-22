@@ -3,43 +3,28 @@ package minion
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 )
 
 func (s *Service) IsGroupAllowed(groupName string) bool {
-	isAllowed := false
-	for _, regex := range s.AllowedGroupIDsExpr {
-		if regex.MatchString(groupName) {
-			isAllowed = true
-			break
-		}
-	}
+	return isAllowed(groupName, s.AllowedGroupIDsExpr, s.IgnoredGroupIDsExpr)
+}
 
-	for _, regex := range s.IgnoredGroupIDsExpr {
-		if regex.MatchString(groupName) {
-			isAllowed = false
-			break
-		}
-	}
-	return isAllowed
+// IsShareGroupAllowed reports whether the share group config allows the group. The consumer group config has its own
+// filter, see IsGroupAllowed.
+func (s *Service) IsShareGroupAllowed(groupName string) bool {
+	return isAllowed(groupName, s.allowedShareGroupIDsExpr, s.ignoredShareGroupIDsExpr)
 }
 
 func (s *Service) IsTopicAllowed(topicName string) bool {
-	isAllowed := false
-	for _, regex := range s.AllowedTopicsExpr {
-		if regex.MatchString(topicName) {
-			isAllowed = true
-			break
-		}
-	}
+	return isAllowed(topicName, s.AllowedTopicsExpr, s.IgnoredTopicsExpr)
+}
 
-	for _, regex := range s.IgnoredTopicsExpr {
-		if regex.MatchString(topicName) {
-			isAllowed = false
-			break
-		}
-	}
-	return isAllowed
+// isAllowed reports whether the name matches an allowed expression and no ignored expression.
+func isAllowed(name string, allowed, ignored []*regexp.Regexp) bool {
+	matchesName := func(regex *regexp.Regexp) bool { return regex.MatchString(name) }
+	return slices.ContainsFunc(allowed, matchesName) && !slices.ContainsFunc(ignored, matchesName)
 }
 
 func compileRegex(expr string) (*regexp.Regexp, error) {
